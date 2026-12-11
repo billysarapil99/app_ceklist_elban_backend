@@ -149,8 +149,27 @@ exports.formulir = asyncHandler(async (req, res) => {
   wb.creator = 'Aplikasi Ceklist Elban';
   wb.created = new Date();
 
+  const terpakai = new Set();
+  const namaSheetUnik = (raw) => {
+    const dasar = (raw instanceof Date ? raw.toISOString().slice(0, 10) : String(raw || 'Sheet').slice(0, 10)).slice(0, 31);
+    if (!terpakai.has(dasar)) {
+      terpakai.add(dasar);
+      return dasar;
+    }
+    let no = 2;
+    while (true) {
+      const akhiran = ` (${no})`;
+      const nama = `${dasar.slice(0, 31 - akhiran.length)}${akhiran}`;
+      if (!terpakai.has(nama)) {
+        terpakai.add(nama);
+        return nama;
+      }
+      no += 1;
+    }
+  };
+
   for (const c of daftar) {
-    const ws = wb.addWorksheet(c.tanggal, {
+        const ws = wb.addWorksheet(namaSheetUnik(c.tanggal), {
       pageSetup: {
         paperSize: 9,
         orientation: 'portrait',

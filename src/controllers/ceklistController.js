@@ -4,11 +4,28 @@ const asyncHandler = require('../middleware/asyncHandler');
 const dua = (n) => String(n).padStart(2, '0');
 
 exports.buat = asyncHandler(async (req, res) => {
-  const { waktu_mulai, pemberi_perintah, petugas, detail } = req.body;
+  const { tanggal: tanggalInput, waktu_mulai, pemberi_perintah, petugas, detail } = req.body;
 
-  // Tanggal dan waktu selesai diambil dari jam server saat Simpan ditekan
+  // Waktu selesai diambil dari jam server; tanggal memakai input manual (YYYY-MM-DD) jika ada
   const sekarang = new Date();
-  const tanggal = `${sekarang.getFullYear()}-${dua(sekarang.getMonth() + 1)}-${dua(sekarang.getDate())}`;
+  const tanggalServer = `${sekarang.getFullYear()}-${dua(sekarang.getMonth() + 1)}-${dua(sekarang.getDate())}`;
+  let tanggal = tanggalServer;
+  if (tanggalInput !== undefined && tanggalInput !== null && String(tanggalInput).trim() !== "") {
+    const tglStr = String(tanggalInput).trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(tglStr)) {
+      return res.status(400).json({ pesan: "Format tanggal harus YYYY-MM-DD" });
+    }
+    const [y, m, d] = tglStr.split("-").map(Number);
+    const cekTgl = new Date(Date.UTC(y, m - 1, d));
+    if (
+      cekTgl.getUTCFullYear() !== y ||
+      cekTgl.getUTCMonth() !== m - 1 ||
+      cekTgl.getUTCDate() !== d
+    ) {
+      return res.status(400).json({ pesan: "Tanggal tidak valid" });
+    }
+    tanggal = tglStr;
+  }
   const waktuSelesai = `${dua(sekarang.getHours())}:${dua(sekarang.getMinutes())}`;
   const waktuMulai = /^\d{2}:\d{2}$/.test(waktu_mulai || '') ? waktu_mulai : waktuSelesai;
 
@@ -84,7 +101,7 @@ exports.buat = asyncHandler(async (req, res) => {
   } catch (err) {
     await conn.rollback();
     if (err.code === 'ER_DUP_ENTRY') {
-      return res.status(409).json({ pesan: 'Ceklist hari ini sudah tersimpan. Satu hari hanya bisa satu ceklist.' });
+      return res.status(409).json({ pesan: `Ceklist tanggal ${tanggal} sudah tersimpan. Satu hari hanya bisa satu ceklist.` });
     }
     throw err;
   } finally {
