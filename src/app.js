@@ -1,20 +1,20 @@
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
+const catatLog = require('./middleware/catatLog');
 
 const app = express();
 
-const allowedOrigins = process.env.CORS_ORIGIN
-  ? process.env.CORS_ORIGIN.split(',').map((origin) => origin.trim())
-  : ['http://localhost:5173'];
+const asal = (process.env.CORS_ORIGIN || 'http://localhost:5173')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
 
-app.use(
-  cors({
-    origin: allowedOrigins,
-    credentials: true,
-  })
-);
-app.use(express.json());
+app.use(cors({ origin: asal }));
+app.use(express.json({ limit: '400kb' }));
+
+// Pencatat log aktivitas (harus sebelum rute)
+app.use('/api', catatLog);
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 app.use('/api', require('./routes'));
@@ -26,6 +26,4 @@ app.use((err, req, res, next) => {
 });
 
 const port = process.env.PORT || 5000;
-app.listen(port, '0.0.0.0', () =>
-  console.log(`Server berjalan di http://localhost:${port}`)
-);
+app.listen(port, () => console.log(`Server berjalan di http://localhost:${port}`));

@@ -1,6 +1,7 @@
 const ExcelJS = require('exceljs');
 const db = require('../config/db');
 const asyncHandler = require('../middleware/asyncHandler');
+const { waktuWit } = require('../util/waktu');
 
 const TANGGAL = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -26,6 +27,16 @@ function bacaRentang(req, res, maksHari) {
   return { dari, sampai };
 }
 
+function bacaStatus(req, res) {
+  const { status } = req.query;
+  if (!status || status === 'semua') return { nilai: null };
+  if (status === 'menunggu' || status === 'disetujui') return { nilai: status };
+  res.status(400).json({ pesan: 'Status harus semua, menunggu, atau disetujui' });
+  return null;
+}
+
+const labelStatus = (s) => (s === 'disetujui' ? 'Disetujui' : 'Menunggu persetujuan');
+
 /* ---------- CSV (data mentah) ---------- */
 
 // Mencegah teks yang diawali = + - @ dibaca sebagai rumus oleh spreadsheet
@@ -46,12 +57,15 @@ function sel(nilai, pemisah) {
 exports.csv = asyncHandler(async (req, res) => {
   const rentang = bacaRentang(req, res, 366);
   if (!rentang) return;
+  const st = bacaStatus(req, res);
+  if (!st) return;
   const { dari, sampai } = rentang;
 
   const pemisah = req.query.pemisah === 'titikkoma' ? ';' : ',';
 
   const [rows] = await db.query(
     `SELECT c.tanggal, c.waktu_mulai, c.waktu_selesai, c.pemberi_perintah,
+            c.status, c.disetujui_pada,
             (SELECT GROUP_CONCAT(pc.nama ORDER BY pc.id SEPARATOR ' / ')
                FROM petugas_ceklist pc WHERE pc.ceklist_id = c.id) AS petugas,
             p.no_urut, p.nama AS peralatan, j.nama AS jenis, p.lokasi,
@@ -60,17 +74,18 @@ exports.csv = asyncHandler(async (req, res) => {
      JOIN detail_ceklist d ON d.ceklist_id = c.id
      JOIN peralatan p ON p.id = d.peralatan_id
      JOIN jenis_peralatan j ON j.id = p.jenis_id
-     WHERE c.tanggal BETWEEN ? AND ?
+     WHERE c.tanggal BETWEEN ? AND ?${st.nilai ? ' AND c.status = ?' : ''}
      ORDER BY c.tanggal, p.no_urut`,
-    [dari, sampai]
+    st.nilai ? [dari, sampai, st.nilai] : [dari, sampai]
   );
 
   if (rows.length === 0) {
-    return res.status(404).json({ pesan: 'Tidak ada ceklist pada rentang tanggal itu' });
+    return res.status(404).json({ pesan: 'Tidak ada ceklist pada rentang tanggal dan status itu' });
   }
 
   const judul = [
-    'Tanggal', 'Waktu Mulai', 'Waktu Selesai', 'Pemberi Perintah', 'Petugas Pelaksana',
+    'Tanggal', 'Waktu Mulai', 'Waktu Selesai', 'Pemberi Perintah',
+    'Status', 'Waktu Persetujuan', 'Petugas Pelaksana',
     'No', 'Nama Peralatan', 'Jenis', 'Lokasi', 'Kondisi', 'Keterangan',
   ];
 
@@ -79,6 +94,8 @@ exports.csv = asyncHandler(async (req, res) => {
     r.waktu_mulai ? String(r.waktu_mulai).slice(0, 5) : '',
     r.waktu_selesai ? String(r.waktu_selesai).slice(0, 5) : '',
     r.pemberi_perintah,
+    labelStatus(r.status),
+    waktuWit(r.disetujui_pada) || '',
     r.petugas,
     r.no_urut,
     r.peralatan,
@@ -103,6 +120,12 @@ const HURUF = 'Times New Roman';
 const TIPIS = { style: 'thin' };
 const KOTAK = { top: TIPIS, left: TIPIS, bottom: TIPIS, right: TIPIS };
 
+// Ukuran perkiraan dalam piksel, untuk menempatkan gambar tanda tangan
+const LEBAR_E = 110;
+const LEBAR_F = 243;
+const TINGGI_BARIS_PETUGAS = 42; // poin
+const TINGGI_BARIS_PX = 56; // 42 poin dalam piksel
+
 const tampilTanggal = (t) => String(t).split('-').reverse().join('/');
 const tampilJam = (j) => (j ? String(j).slice(0, 5) : '--:--');
 
@@ -115,23 +138,35 @@ function kelompok(baris) {
   return peta;
 }
 
+function ukuranPng(buf) {
+  if (buf.length < 24) return null;
+  const lebar = buf.readUInt32BE(16);
+  const tinggi = buf.readUInt32BE(20);
+  return lebar > 0 && tinggi > 0 ? { lebar, tinggi } : null;
+}
+
 exports.formulir = asyncHandler(async (req, res) => {
   const rentang = bacaRentang(req, res, 31);
   if (!rentang) return;
+  const st = bacaStatus(req, res);
+  if (!st) return;
   const { dari, sampai } = rentang;
 
   const [daftar] = await db.query(
-    `SELECT id, tanggal, waktu_mulai, waktu_selesai, pemberi_perintah
-     FROM ceklist WHERE tanggal BETWEEN ? AND ? ORDER BY tanggal`,
-    [dari, sampai]
+    `SELECT id, tanggal, waktu_mulai, waktu_selesai, pemberi_perintah,
+            status, disetujui_pada, tanda_tangan
+     FROM ceklist
+     WHERE tanggal BETWEEN ? AND ?${st.nilai ? ' AND status = ?' : ''}
+     ORDER BY tanggal`,
+    st.nilai ? [dari, sampai, st.nilai] : [dari, sampai]
   );
   if (daftar.length === 0) {
-    return res.status(404).json({ pesan: 'Tidak ada ceklist pada rentang tanggal itu' });
+    return res.status(404).json({ pesan: 'Tidak ada ceklist pada rentang tanggal dan status itu' });
   }
 
   const ids = daftar.map((c) => c.id);
   const [petugasRows] = await db.query(
-    'SELECT ceklist_id, nama FROM petugas_ceklist WHERE ceklist_id IN (?) ORDER BY id',
+    'SELECT ceklist_id, nama, tanda_tangan FROM petugas_ceklist WHERE ceklist_id IN (?) ORDER BY id',
     [ids]
   );
   const [detailRows] = await db.query(
@@ -146,8 +181,23 @@ exports.formulir = asyncHandler(async (req, res) => {
   const detailPer = kelompok(detailRows);
 
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'Aplikasi Ceklist Elban';
+  wb.creator = 'SIPERA - Sistem Pemeriksaan Peralatan Elban';
   wb.created = new Date();
+
+  // Gambar yang sama dipasang sekali di berkas, lalu dipakai ulang di tiap lembar
+  const cacheGambar = new Map();
+  function siapkanGambar(dataUrl) {
+    if (!dataUrl) return null;
+    if (cacheGambar.has(dataUrl)) return cacheGambar.get(dataUrl);
+    const bagian = String(dataUrl).split(',')[1] || '';
+    const buf = Buffer.from(bagian, 'base64');
+    const ukuran = ukuranPng(buf);
+    const hasil = ukuran
+      ? { id: wb.addImage({ buffer: buf, extension: 'png' }), ...ukuran }
+      : null;
+    cacheGambar.set(dataUrl, hasil);
+    return hasil;
+  }
 
   for (const c of daftar) {
     const ws = wb.addWorksheet(c.tanggal, {
@@ -171,6 +221,7 @@ exports.formulir = asyncHandler(async (req, res) => {
         name: HURUF,
         size: opsi.ukuran || 11,
         bold: !!opsi.tebal,
+        italic: !!opsi.miring,
         underline: !!opsi.garisBawah,
       };
       s.alignment = {
@@ -230,25 +281,40 @@ exports.formulir = asyncHandler(async (req, res) => {
       baris += 1;
     }
 
-    // Tanda tangan
+    // Blok tanda tangan
     const b = baris + 1;
     ws.mergeCells(`A${b}:C${b}`);
     tulis(`A${b}`, 'Petugas Pelaksana :');
     ws.mergeCells(`E${b}:F${b}`);
     tulis(`E${b}`, 'Pemberi Perintah Kerja :', { rata: 'center' });
 
-    const namaPetugas = (petugasPer.get(c.id) || []).map((p) => p.nama);
+    // Petugas pelaksana: nomor, nama, lalu tanda tangan di sebelah kanan nama
+    const petugas = petugasPer.get(c.id) || [];
+    const garis = { bottom: { style: 'dotted' } };
     for (let i = 0; i < 4; i++) {
       const r = b + 1 + i;
-      ws.getRow(r).height = 30;
-      tulis(`A${r}`, i + 1, { rata: 'center' });
-      ws.mergeCells(`B${r}:C${r}`);
-      tulis(`B${r}`, namaPetugas[i] || '', { vertikal: 'bottom' });
-      const garis = { bottom: { style: 'dotted' } };
+      const p = petugas[i];
+      ws.getRow(r).height = TINGGI_BARIS_PETUGAS;
+      tulis(`A${r}`, i + 1, { rata: 'center', vertikal: 'bottom' });
+      tulis(`B${r}`, p ? p.nama : '', { vertikal: 'bottom' });
       ws.getCell(`B${r}`).border = garis;
       ws.getCell(`C${r}`).border = garis;
+
+      const g = p ? siapkanGambar(p.tanda_tangan) : null;
+      if (g) {
+        const rasio = Math.min(170 / g.lebar, 38 / g.tinggi, 1);
+        const w = Math.round(g.lebar * rasio);
+        const h = Math.round(g.tinggi * rasio);
+        const turun = Math.max(0, (TINGGI_BARIS_PX - h - 4) / TINGGI_BARIS_PX);
+        ws.addImage(g.id, {
+          tl: { col: 2.05, row: r - 1 + turun },
+          ext: { width: w, height: h },
+          editAs: 'oneCell',
+        });
+      }
     }
 
+    // Pemberi perintah kerja
     ws.mergeCells(`E${b + 1}:F${b + 4}`);
     tulis(`E${b + 1}`, String(c.pemberi_perintah || '').toUpperCase(), {
       rata: 'center',
@@ -257,7 +323,33 @@ exports.formulir = asyncHandler(async (req, res) => {
       tebal: true,
     });
 
-    ws.pageSetup.printArea = `A1:F${b + 4}`;
+    const disetujui = c.status === 'disetujui';
+    ws.mergeCells(`E${b + 5}:F${b + 5}`);
+    tulis(
+      `E${b + 5}`,
+      disetujui
+        ? `Disetujui secara digital pada ${waktuWit(c.disetujui_pada) || ''}`.trim()
+        : 'Menunggu persetujuan',
+      { rata: 'center', ukuran: 9, miring: true }
+    );
+
+    // Gambar tanda tangan pemberi (hanya jika sudah disetujui), tepat di atas namanya
+    const gp = disetujui ? siapkanGambar(c.tanda_tangan) : null;
+    if (gp) {
+      const rasio = Math.min(170 / gp.lebar, 100 / gp.tinggi, 1);
+      const w = Math.round(gp.lebar * rasio);
+      const h = Math.round(gp.tinggi * rasio);
+      const x = Math.max(0, (LEBAR_E + LEBAR_F - w) / 2);
+      const kolom = x < LEBAR_E ? 4 + x / LEBAR_E : 5 + (x - LEBAR_E) / LEBAR_F;
+      const y = Math.max(4, 4 * TINGGI_BARIS_PX - 34 - h);
+      ws.addImage(gp.id, {
+        tl: { col: kolom, row: b + y / TINGGI_BARIS_PX },
+        ext: { width: w, height: h },
+        editAs: 'oneCell',
+      });
+    }
+
+    ws.pageSetup.printArea = `A1:F${b + 5}`;
   }
 
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');

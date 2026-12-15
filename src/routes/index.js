@@ -5,6 +5,12 @@ const penggunaC = require('../controllers/penggunaController');
 const peralatanC = require('../controllers/peralatanController');
 const ceklistC = require('../controllers/ceklistController');
 const exportC = require('../controllers/exportController');
+const pdfC = require('../controllers/pdfController');
+const ttdC = require('../controllers/tandaTanganController');
+const petugasC = require('../controllers/petugasController');
+const pemberiC = require('../controllers/pemberiController');
+const logC = require('../controllers/logController');
+const kelolaAlatC = require('../controllers/kelolaPeralatanController');
 
 router.post('/login', authC.login);
 
@@ -12,14 +18,42 @@ router.get('/peralatan', auth, peralatanC.daftar);
 
 router.get('/pengguna', auth, penggunaC.daftar);
 router.post('/pengguna', auth, peran('admin'), penggunaC.buat);
+router.get('/pemberi', auth, penggunaC.pemberi);
+router.get('/petugas', auth, petugasC.pilihan);
+
+router.get('/kelola/petugas', auth, peran('admin'), petugasC.daftar);
+router.post('/kelola/petugas', auth, peran('admin'), petugasC.buat);
+router.get('/kelola/petugas/:id', auth, peran('admin'), petugasC.detail);
+router.put('/kelola/petugas/:id', auth, peran('admin'), petugasC.ubah);
+router.delete('/kelola/petugas/:id', auth, peran('admin'), petugasC.hapus);
+
+router.get('/kelola/pemberi', auth, peran('admin'), pemberiC.daftar);
+router.post('/kelola/pemberi', auth, peran('admin'), pemberiC.buat);
+router.get('/kelola/pemberi/:id', auth, peran('admin'), pemberiC.detail);
+router.put('/kelola/pemberi/:id', auth, peran('admin'), pemberiC.ubah);
+router.delete('/kelola/pemberi/:id', auth, peran('admin'), pemberiC.hapus);
+
+router.get('/kelola/jenis', auth, peran('admin'), kelolaAlatC.jenis);
+router.get('/kelola/peralatan', auth, peran('admin'), kelolaAlatC.daftar);
+router.post('/kelola/peralatan', auth, peran('admin'), kelolaAlatC.buat);
+router.put('/kelola/peralatan/:id', auth, peran('admin'), kelolaAlatC.ubah);
+router.delete('/kelola/peralatan/:id', auth, peran('admin'), kelolaAlatC.hapus);
 
 router.get('/ceklist', auth, ceklistC.daftar);
+router.get('/ceklist-ringkasan', auth, ceklistC.ringkasan);
 router.get('/ceklist/:id', auth, ceklistC.detail);
-router.post('/ceklist', auth, peran('admin', 'petugas'), ceklistC.buat);
+router.post('/ceklist', auth, peran('operator'), ceklistC.buat);
+router.post('/ceklist/:id/setujui', auth, peran('pembimbing'), ceklistC.setujui);
+
+router.get('/tanda-tangan/saya', auth, peran('pembimbing'), ttdC.lihat);
+router.put('/tanda-tangan/saya', auth, peran('pembimbing'), ttdC.simpan);
 
 router.get('/rekap', auth, ceklistC.rekap);
 
 router.get('/export/csv', auth, exportC.csv);
 router.get('/export/formulir', auth, exportC.formulir);
+router.get('/export/pdf', auth, pdfC.formulir);
+
+router.get('/log', auth, peran('admin'), logC.daftar);
 
 module.exports = router;

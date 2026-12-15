@@ -9,6 +9,14 @@ exports.daftar = asyncHandler(async (req, res) => {
   res.json(rows);
 });
 
+// Daftar akun yang boleh dipilih sebagai pemberi perintah kerja
+exports.pemberi = asyncHandler(async (req, res) => {
+  const [rows] = await db.query(
+    "SELECT id, nama FROM pengguna WHERE peran = 'pembimbing' AND aktif = 1 ORDER BY nama"
+  );
+  res.json(rows);
+});
+
 exports.buat = asyncHandler(async (req, res) => {
   const { nama, username, password, peran } = req.body;
   if (!nama || !username || !password) {
@@ -17,14 +25,14 @@ exports.buat = asyncHandler(async (req, res) => {
   if (password.length < 8) {
     return res.status(400).json({ pesan: 'Kata sandi minimal 8 karakter' });
   }
-  if (!['admin', 'petugas', 'pembimbing'].includes(peran || 'petugas')) {
+  if (!['admin', 'operator', 'pembimbing'].includes(peran || 'operator')) {
     return res.status(400).json({ pesan: 'Peran tidak valid' });
   }
   try {
     const hash = await bcrypt.hash(password, 10);
     const [r] = await db.query(
       'INSERT INTO pengguna (nama, username, password_hash, peran) VALUES (?, ?, ?, ?)',
-      [nama, username, hash, peran || 'petugas']
+      [nama, username, hash, peran || 'operator']
     );
     res.status(201).json({ pesan: 'Pengguna dibuat', id: r.insertId });
   } catch (err) {
