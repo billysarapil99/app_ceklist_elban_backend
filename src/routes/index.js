@@ -11,6 +11,7 @@ const petugasC = require('../controllers/petugasController');
 const pemberiC = require('../controllers/pemberiController');
 const logC = require('../controllers/logController');
 const kelolaAlatC = require('../controllers/kelolaPeralatanController');
+const kelolaOpC = require('../controllers/kelolaOperatorController');
 
 router.post('/login', authC.login);
 
@@ -38,6 +39,10 @@ router.get('/kelola/peralatan', auth, peran('admin'), kelolaAlatC.daftar);
 router.post('/kelola/peralatan', auth, peran('admin'), kelolaAlatC.buat);
 router.put('/kelola/peralatan/:id', auth, peran('admin'), kelolaAlatC.ubah);
 router.delete('/kelola/peralatan/:id', auth, peran('admin'), kelolaAlatC.hapus);
+
+router.get('/kelola/operator', auth, peran('admin'), kelolaOpC.daftar);
+router.post('/kelola/operator', auth, peran('admin'), kelolaOpC.buat);
+router.put('/kelola/operator/:id', auth, peran('admin'), kelolaOpC.ubah);
 
 router.get('/ceklist', auth, ceklistC.daftar);
 router.get('/ceklist-ringkasan', auth, ceklistC.ringkasan);
