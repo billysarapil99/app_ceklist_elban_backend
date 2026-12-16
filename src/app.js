@@ -2,6 +2,7 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const catatLog = require('./middleware/catatLog');
+const bersihFoto = require('./util/bersihFoto');
 
 const app = express();
 
@@ -26,4 +27,8 @@ app.use((err, req, res, next) => {
 });
 
 const port = process.env.PORT || 5000;
-app.listen(port, () => console.log(`Server berjalan di http://localhost:${port}`));
+app.listen(port, () => {
+  console.log(`Server berjalan di http://localhost:${port}`);
+  // Hapus foto yang umurnya lebih dari 10 hari (dicek saat hidup, lalu tiap 6 jam)
+  bersihFoto.mulai();
+});

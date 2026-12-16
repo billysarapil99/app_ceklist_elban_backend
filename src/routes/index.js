@@ -1,4 +1,5 @@
-const router = require('express').Router();
+const express = require('express');
+const router = express.Router();
 const { auth, peran } = require('../middleware/auth');
 const authC = require('../controllers/authController');
 const penggunaC = require('../controllers/penggunaController');
@@ -12,8 +13,19 @@ const pemberiC = require('../controllers/pemberiController');
 const logC = require('../controllers/logController');
 const kelolaAlatC = require('../controllers/kelolaPeralatanController');
 const kelolaOpC = require('../controllers/kelolaOperatorController');
+const akunC = require('../controllers/akunController');
+const setujuC = require('../controllers/persetujuanController');
+const fotoC = require('../controllers/fotoController');
+const fotoAlatC = require('../controllers/fotoAlatController');
+const fotoUnduhC = require('../controllers/fotoUnduhController');
+
+const badanFoto = express.raw({ type: 'image/jpeg', limit: '1mb' });
 
 router.post('/login', authC.login);
+
+router.put('/akun/password', auth, akunC.gantiPassword);
+router.get('/akun/pin', auth, peran('pembimbing'), setujuC.statusPin);
+router.put('/akun/pin', auth, peran('pembimbing'), setujuC.aturPin);
 
 router.get('/peralatan', auth, peralatanC.daftar);
 
@@ -48,7 +60,17 @@ router.get('/ceklist', auth, ceklistC.daftar);
 router.get('/ceklist-ringkasan', auth, ceklistC.ringkasan);
 router.get('/ceklist/:id', auth, ceklistC.detail);
 router.post('/ceklist', auth, peran('operator'), ceklistC.buat);
-router.post('/ceklist/:id/setujui', auth, peran('pembimbing'), ceklistC.setujui);
+router.post('/ceklist/:id/setujui', auth, peran('pembimbing'), setujuC.setujui);
+
+router.get('/ceklist/:id/foto', auth, fotoC.daftar);
+router.post('/ceklist/:id/foto', auth, peran('operator'), badanFoto, fotoC.tambah);
+router.get('/foto/:id', auth, fotoC.lihat);
+router.delete('/foto/:id', auth, fotoC.hapus);
+
+router.get('/ceklist/:id/foto-alat', auth, fotoAlatC.daftar);
+router.put('/ceklist/:id/foto-alat/:alatId', auth, peran('operator'), badanFoto, fotoAlatC.simpan);
+router.get('/foto-alat/:id', auth, fotoAlatC.lihat);
+router.delete('/foto-alat/:id', auth, fotoAlatC.hapus);
 
 router.get('/tanda-tangan/saya', auth, peran('pembimbing'), ttdC.lihat);
 router.put('/tanda-tangan/saya', auth, peran('pembimbing'), ttdC.simpan);
@@ -58,6 +80,7 @@ router.get('/rekap', auth, ceklistC.rekap);
 router.get('/export/csv', auth, exportC.csv);
 router.get('/export/formulir', auth, exportC.formulir);
 router.get('/export/pdf', auth, pdfC.formulir);
+router.get('/export/foto', auth, fotoUnduhC.pdf);
 
 router.get('/log', auth, peran('admin'), logC.daftar);
 

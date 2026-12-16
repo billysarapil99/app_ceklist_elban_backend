@@ -1,4 +1,3 @@
-const bcrypt = require('bcrypt');
 const db = require('../config/db');
 const asyncHandler = require('../middleware/asyncHandler');
 const { waktuWit } = require('../util/waktu');
@@ -207,6 +206,12 @@ exports.detail = asyncHandler(async (req, res) => {
     [id]
   );
 
+  let adaPin = false;
+  if (req.user.peran === 'pembimbing') {
+    const [[pn]] = await db.query('SELECT pin_hash FROM pengguna WHERE id = ?', [req.user.id]);
+    adaPin = Boolean(pn && pn.pin_hash);
+  }
+
   const disetujui = ceklist.status === 'disetujui';
   res.json({
     ...ceklist,
@@ -214,54 +219,10 @@ exports.detail = asyncHandler(async (req, res) => {
     disetujui_pada_teks: waktuWit(ceklist.disetujui_pada),
     bisa_disetujui:
       req.user.peran === 'pembimbing' && ceklist.pemberi_id === req.user.id && !disetujui,
+    ada_pin: adaPin,
     petugas,
     detail,
   });
-});
-
-exports.setujui = asyncHandler(async (req, res) => {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id)) return res.status(400).json({ pesan: 'ID tidak valid' });
-
-  const { password } = req.body;
-  if (!password) {
-    return res.status(400).json({ pesan: 'Kata sandi wajib diisi untuk menyetujui' });
-  }
-
-  const [[ck]] = await db.query('SELECT id, status, pemberi_id FROM ceklist WHERE id = ?', [id]);
-  if (!ck) return res.status(404).json({ pesan: 'Ceklist tidak ditemukan' });
-  if (ck.pemberi_id !== req.user.id) {
-    return res
-      .status(403)
-      .json({ pesan: 'Hanya pemberi perintah kerja yang tercantum yang dapat menyetujui ceklist ini' });
-  }
-  if (ck.status === 'disetujui') {
-    return res.status(409).json({ pesan: 'Ceklist ini sudah disetujui' });
-  }
-
-  const [[u]] = await db.query(
-    'SELECT password_hash, tanda_tangan FROM pengguna WHERE id = ? AND aktif = 1',
-    [req.user.id]
-  );
-  if (!u || !(await bcrypt.compare(password, u.password_hash))) {
-    return res.status(403).json({ pesan: 'Kata sandi salah' });
-  }
-  if (!u.tanda_tangan) {
-    return res
-      .status(400)
-      .json({ pesan: 'Tanda tangan Anda belum ada. Buat di menu Tanda tangan, atau minta admin mengisinya.' });
-  }
-
-  const [r] = await db.query(
-    `UPDATE ceklist
-     SET status = 'disetujui', disetujui_pada = UTC_TIMESTAMP(), tanda_tangan = ?
-     WHERE id = ? AND status = 'menunggu'`,
-    [u.tanda_tangan, id]
-  );
-  if (r.affectedRows === 0) {
-    return res.status(409).json({ pesan: 'Ceklist ini sudah disetujui' });
-  }
-  res.json({ pesan: 'Ceklist disetujui' });
 });
 
 exports.rekap = asyncHandler(async (req, res) => {
