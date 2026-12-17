@@ -3,6 +3,7 @@ const asyncHandler = require('../middleware/asyncHandler');
 const { waktuWit } = require('../util/waktu');
 
 const MAKS_BYTE = 1024 * 1024;
+const MAKS_FOTO = 10;
 
 function adalahJpeg(buf) {
   return (
@@ -64,6 +65,15 @@ exports.simpan = asyncHandler(async (req, res) => {
     [id, alatId]
   );
   if (!ada) return res.status(404).json({ pesan: 'Peralatan tidak ada di ceklist ini' });
+
+  // Foto alat yang sama boleh diganti; yang dihitung hanya foto alat lain
+  const [[{ n }]] = await db.query(
+    'SELECT COUNT(*) AS n FROM foto_alat WHERE ceklist_id = ? AND peralatan_id <> ?',
+    [id, alatId]
+  );
+  if (n >= MAKS_FOTO) {
+    return res.status(400).json({ pesan: `Maksimal ${MAKS_FOTO} foto peralatan per ceklist` });
+  }
 
   await db.query(
     `INSERT INTO foto_alat (ceklist_id, peralatan_id, sumber, gambar, ukuran, dibuat_oleh, dibuat_pada)

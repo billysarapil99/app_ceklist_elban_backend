@@ -66,7 +66,7 @@ exports.pdf = asyncHandler(async (req, res) => {
        FROM foto_alat f
        JOIN peralatan p ON p.id = f.peralatan_id
        WHERE f.ceklist_id = ?
-       ORDER BY p.no_urut`,
+       ORDER BY p.no_urut, f.id`,
       [c.id]
     );
 
