@@ -18,6 +18,13 @@ const setujuC = require('../controllers/persetujuanController');
 const fotoC = require('../controllers/fotoController');
 const fotoAlatC = require('../controllers/fotoAlatController');
 const fotoUnduhC = require('../controllers/fotoUnduhController');
+const fkC = require('../controllers/fkController');
+const fkLanjutC = require('../controllers/fkLanjutController');
+const fkPdfC = require('../controllers/fkPdfController');
+const fkExcelC = require('../controllers/fkExcelController');
+const fkDashC = require('../controllers/fkDashboardController');
+const fkKelolaC = require('../controllers/fkKelolaController');
+const hrDashC = require('../controllers/hrDashboardController');
 
 const badanFoto = express.raw({ type: 'image/jpeg', limit: '1mb' });
 
@@ -81,6 +88,33 @@ router.get('/export/csv', auth, exportC.csv);
 router.get('/export/formulir', auth, exportC.formulir);
 router.get('/export/pdf', auth, pdfC.formulir);
 router.get('/export/foto', auth, fotoUnduhC.pdf);
+
+router.get('/fk/alat', auth, fkC.alat);
+router.get('/fk/alat/:id/kegiatan', auth, fkC.kegiatan);
+router.get('/fk/ringkasan', auth, fkC.ringkasan);
+router.get('/fk/ceklist', auth, fkC.daftar);
+router.get('/fk/ceklist/:id', auth, fkC.detail);
+router.post('/fk/ceklist', auth, peran('operator'), fkC.buat);
+router.post('/fk/ceklist/:id/setujui', auth, peran('pembimbing'), fkLanjutC.setujui);
+router.get('/fk/ceklist/:id/foto', auth, fkLanjutC.fotoDaftar);
+router.post('/fk/ceklist/:id/foto', auth, peran('operator'), badanFoto, fkLanjutC.fotoTambah);
+router.get('/fk/foto/:id', auth, fkLanjutC.fotoLihat);
+router.delete('/fk/foto/:id', auth, fkLanjutC.fotoHapus);
+router.get('/fk/export/pdf', auth, fkPdfC.pdf);
+router.get('/fk/export/excel', auth, fkExcelC.excel);
+router.get('/fk/dashboard', auth, peran('operator', 'pembimbing'), fkDashC.ringkasan);
+router.get('/fk/temuan', auth, peran('operator', 'pembimbing'), fkDashC.temuan);
+router.get('/fk/temuan/:id/riwayat', auth, peran('operator', 'pembimbing'), fkDashC.riwayatTemuan);
+router.put('/fk/temuan/:id', auth, peran('pembimbing'), fkDashC.ubahTemuan);
+router.get('/kelola/fk-jenis', auth, peran('admin'), fkKelolaC.jenis);
+router.get('/kelola/fk-peralatan', auth, peran('admin'), fkKelolaC.daftar);
+router.post('/kelola/fk-peralatan', auth, peran('admin'), fkKelolaC.buat);
+router.put('/kelola/fk-peralatan/:id', auth, peran('admin'), fkKelolaC.ubah);
+router.delete('/kelola/fk-peralatan/:id', auth, peran('admin'), fkKelolaC.hapus);
+router.get('/hr/dashboard', auth, peran('operator', 'pembimbing'), hrDashC.ringkasan);
+router.get('/hr/temuan', auth, peran('operator', 'pembimbing'), hrDashC.temuan);
+router.get('/hr/temuan/:ceklistId/:alatId/riwayat', auth, peran('operator', 'pembimbing'), hrDashC.riwayatTemuan);
+router.put('/hr/temuan/:ceklistId/:alatId', auth, peran('pembimbing'), hrDashC.ubahTemuan);
 
 router.get('/log', auth, peran('admin'), logC.daftar);
 

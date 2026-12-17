@@ -12,9 +12,12 @@ async function bersihkan() {
     const [umum] = await db.query(
       `DELETE FROM foto_ceklist WHERE dibuat_pada < UTC_TIMESTAMP() - INTERVAL ${BATAS_HARI} DAY`
     );
-    if (alat.affectedRows > 0 || umum.affectedRows > 0) {
+    const [fk] = await db.query(
+      `DELETE FROM fk_foto WHERE dibuat_pada < UTC_TIMESTAMP() - INTERVAL ${BATAS_HARI} DAY`
+    );
+    if (alat.affectedRows > 0 || umum.affectedRows > 0 || fk.affectedRows > 0) {
       console.log(
-        `Pembersihan foto: ${alat.affectedRows} foto peralatan dan ${umum.affectedRows} foto dokumentasi dihapus (lebih dari ${BATAS_HARI} hari)`
+        `Pembersihan foto: ${alat.affectedRows} foto peralatan, ${umum.affectedRows} foto dokumentasi, dan ${fk.affectedRows} foto Faskampen dihapus (lebih dari ${BATAS_HARI} hari)`
       );
     }
   } catch (err) {

@@ -134,3 +134,4 @@ exports.setujui = asyncHandler(async (req, res) => {
   }
   res.json({ pesan: 'Ceklist disetujui' });
 });
+exports.pinBantu = { terkunci, catatSalah, bersihkan, PESAN_KUNCI, POLA_PIN };
